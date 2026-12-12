@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공부 모험대</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#171a3a;--card:#252a58;--line:#414889;--ink:#f4f5ff;--sub:#aab0e0;--gold:#ffcf4a;--ok:#35c98a;--no:#ff6b7a;--blue:#5b8cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Jua',system-ui,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 4px 0 #0d0f28}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0d0f28}
+button:disabled{cursor:default;opacity:.5}
+button:focus-visible{outline:3px solid var(--gold)}
+h1{font-size:2rem;text-align:center;color:var(--gold);margin:6px 0}
+h2{font-size:1.1rem;margin:18px 0 10px;color:var(--sub);font-weight:400}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(3,1fr)}
+.two{grid-template-columns:1fr 1fr}
+.on{background:var(--blue);border-color:#fff}
+.big{padding:18px;font-size:1.3rem}
+.big small{display:block;font-size:.85rem;opacity:.85}
+.game{background:#e0572f;border-color:#ffb08f}.free{background:#1f8a6a;border-color:#8fe6c8}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;margin:12px 0;text-align:center}
+.q{font-size:1.35rem;word-break:keep-all;min-height:2.8em;display:flex;align-items:center;justify-content:center}
+.choices{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.choices button{min-height:66px;font-size:1.15rem;word-break:keep-all}
+.choices button:disabled{opacity:1}
+.right{background:var(--ok)!important;border-color:#fff!important}
+.wrong{background:var(--no)!important}
+.mon{font-size:5rem;line-height:1.2;display:inline-block}
+.hit{animation:hit .35s}
+@keyframes hit{25%{transform:translateX(-14px) rotate(-12deg)}75%{transform:translateX(14px) rotate(12deg)}}
+@media(prefers-reduced-motion:reduce){.hit{animation:none}}
+.hp{height:12px;background:#0d0f28;border-radius:9px;overflow:hidden;max-width:240px;margin:6px auto}
+.hp i{display:block;height:100%;background:var(--no);transition:width .3s}
+.msg{min-height:1.6em;margin:10px 0;text-align:center;color:var(--gold)}
+.list{text-align:left;margin-bottom:10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="questions.js"></script>
+<script src="math.js"></script>
+<script>
+const app=document.getElementById('app');
+const KEY='study-adventure-v1';
+let save={grade:1,subject:'수학',coins:0,xp:0,sword:1,heart:3,wrong:[]};
+try{Object.assign(save,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
+const ICON={'국어':'📖','수학':'🔢','통합(바·슬·즐)':'🌱','사회':'🗺️','과학':'🔬','영어':'🔤','도덕':'🤝','실과':'🛠️','음악':'🎵','미술':'🎨','체육':'⚽','전과목':'🌈'};
+const ORDER=['국어','수학','통합(바·슬·즐)','사회','과학','영어','도덕','실과','음악','미술','체육'];
+const subjects=g=>ORDER.filter(s=>s==='수학'||BANK[g]?.[s]).concat('전과목');
+const level=()=>1+Math.floor(save.xp/100);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!==null&&k!==false));return e}
+const btn=(label,onclick,className='')=>el('button',{type:'button',onclick,className},label);
+let timer=null;
+const show=(...kids)=>{clearTimeout(timer);app.replaceChildren(...kids);scrollTo(0,0)};
+const decks={};
+let lastQ='';
+function bankQ(g,s){const k=g+s;if(!decks[k]||!decks[k].length)decks[k]=shuffle(BANK[g][s].trim().split('\n'));const[q,a,...w]=decks[k].pop().split('|');return{q,a,w}}
+function nextQ(){const g=save.grade;let x,tries=0;do{const s=save.subject==='전과목'?shuffle(subjects(g).slice(0,-1))[0]:save.subject;x=s==='수학'?MATH.make(g):bankQ(g,s);x.tag=`${g}학년 ${s}`}while(x.q===lastQ&&tries++<20);lastQ=x.q;return x}
+function remember(x){if(!save.wrong.some(y=>y.q===x.q&&y.a===x.a))save.wrong.unshift(x);save.wrong=save.wrong.slice(0,100)}
+function choices(x,done){const box=el('div',{className:'choices'});shuffle([x.a,...x.w]).forEach(o=>box.append(btn(o,ev=>{[...box.children].forEach(b=>{b.disabled=true;if(b.textContent===x.a)b.classList.add('right')});if(o!==x.a)ev.currentTarget.classList.add('wrong');done(o===x.a)})));return box}
+addEventListener('keydown',e=>{const b=app.querySelectorAll('.choices button')[Number(e.key)-1];if(b&&!b.disabled&&!e.repeat)b.click()});
+function home(){if(!subjects(save.grade).includes(save.subject))save.subject='수학';store();show(el('h1',{},'⚔️ 공부 모험대'),el('div',{className:'panel bar'},el('span',{},`Lv.${level()}`),el('span',{},`🪙 ${save.coins}`),el('span',{},`🗡️ +${save.sword}  ❤️ ${save.heart}`)),el('h2',{},'1. 학년 고르기'),el('div',{className:'grid'},...[1,2,3,4,5,6].map(g=>btn(`${g}학년`,()=>{save.grade=g;home()},save.grade===g?'on':''))),el('h2',{},'2. 과목 고르기'),el('div',{className:'grid'},...subjects(save.grade).map(s=>btn(`${ICON[s]} ${s}`,()=>{save.subject=s;home()},save.subject===s?'on':''))),el('h2',{},'3. 시작하기'),el('div',{className:'grid two'},btn(el('span',{},'🎮 게임형',el('small',{},'몬스터를 물리쳐요')),startGame,'big game'),btn(el('span',{},'📝 프리형',el('small',{},'편하게 문제만 풀어요')),freeSetup,'big free')),el('div',{className:'grid two',style:'margin-top:14px'},btn('🔨 대장간',forge),btn(`📒 오답노트 (${save.wrong.length})`,wrongNote)))}
+const MONS=['🐌','🐸','🦇','🕷️','🐍','🐺','👻','🤖','👾','🦂'];
+const BOSS=['🐲','👹','🦖','🐙'];
+function startGame(){const s={stage:1,n:1,heart:save.heart,combo:0,right:0,total:0};spawn(s);battle(s)}
+function spawn(s){s.boss=s.n===5;s.mon=s.boss?BOSS[(s.stage-1)%BOSS.length]:MONS[Math.floor(Math.random()*MONS.length)];s.max=s.hp=(s.boss?4:2)+(s.stage-1)}
+function battle(s,note=''){const x=nextQ();const mon=el('span',{className:'mon'},s.mon);const fill=el('i',{style:`width:${s.hp/s.max*100}%`});const msg=el('p',{className:'msg',ariaLive:'polite'},note);const hearts=el('span',{},'❤️'.repeat(s.heart));show(el('div',{className:'bar'},btn('← 그만하기',home),el('span',{},`${s.stage}스테이지 ${s.n}/5`),hearts),el('div',{className:'panel'},mon,el('div',{},s.boss?'👑 보스':'몬스터'),el('div',{className:'hp'},fill),el('div',{},`🔥 ${s.combo}콤보`)),el('div',{className:'panel'},el('small',{},x.tag),el('div',{className:'q'},x.q)),choices(x,ok=>{s.total++;let wait=900;if(ok){s.right++;s.combo++;const dmg=save.sword+(s.combo>=3?1:0);s.hp=Math.max(0,s.hp-dmg);save.xp+=10;save.coins+=5;msg.textContent=`정답! ${dmg}만큼 공격 (+5🪙)`;mon.classList.add('hit');fill.style.width=`${s.hp/s.max*100}%`}else{s.combo=0;s.heart--;remember(x);wait=2000;hearts.textContent='❤️'.repeat(s.heart);msg.textContent=`아쉬워요! 정답은 ${x.a}`}store();timer=setTimeout(()=>{if(s.heart<=0)return result('💫 모험 종료',s);if(s.hp>0)return battle(s);if(s.boss){const bonus=s.stage*30;save.coins+=bonus;store();s.stage++;s.n=1;s.heart=save.heart;spawn(s);return battle(s,`🎉 스테이지 클리어! +${bonus}🪙`)}s.n++;spawn(s);battle(s,'✨ 새 몬스터가 나타났다!')},wait)}),msg)}
+function result(title,s){show(el('h1',{},title),el('div',{className:'panel'},el('p',{className:'q'},`${s.total}문제 중 ${s.right}문제 정답`),el('p',{},`Lv.${level()} · 🪙 ${save.coins}`)),el('div',{className:'grid two'},btn('처음으로',home),btn('🔨 대장간',forge)))}
+function freeSetup(){show(el('div',{className:'bar'},btn('← 뒤로',home),el('span',{},`${save.grade}학년 ${save.subject}`)),el('h1',{},'📝 몇 문제 풀까요?'),el('div',{className:'grid'},btn('10문제',()=>free(10)),btn('20문제',()=>free(20)),btn('계속 풀기',()=>free(Infinity))))}
+function free(limit,list=null){const s={right:0,total:0};const queue=list&&shuffle(list);const step=()=>{if(s.total>= (queue?queue.length:limit))return result('🎊 다 풀었어요!',s);const x=queue?queue[s.total]:nextQ();const msg=el('p',{className:'msg',ariaLive:'polite'});const next=btn('다음 문제 →',step,'big');next.style.cssText='width:100%;visibility:hidden';const count=queue?queue.length:limit;show(el('div',{className:'bar'},btn('← 그만하기',home),el('span',{},`${s.total+1}번${count===Infinity?'':' / '+count}`),el('span',{},`⭕ ${s.right}`)),el('div',{className:'panel'},el('small',{},x.tag),el('div',{className:'q'},x.q)),choices(x,ok=>{s.total++;if(ok){s.right++;msg.textContent='정답이에요! ⭕';if(queue)save.wrong=save.wrong.filter(y=>y.q!==x.q||y.a!==x.a)}else{msg.textContent=`정답은 ${x.a} 이에요.`;remember(x)}store();next.style.visibility='visible'}),msg,next)};step()}
+function forge(){const item=(name,key,cost,max)=>{const full=save[key]>=max;const b=btn(full?`${name} (최고 단계)`:`${name} 강화 · 🪙 ${cost}`,()=>{save.coins-=cost;save[key]++;store();forge()},'big');b.disabled=full||save.coins<cost;return b};show(el('div',{className:'bar'},btn('← 뒤로',home),el('span',{},`🪙 ${save.coins}`)),el('h1',{},'🔨 대장간'),el('div',{className:'panel'},`🗡️ 공격력 ${save.sword}   ❤️ 하트 ${save.heart}`),el('div',{className:'grid two'},item('🗡️ 검','sword',save.sword*100,5),item('🛡️ 하트','heart',(save.heart-2)*80,6)),el('p',{className:'msg'},'게임형에서 문제를 맞히면 동전이 모여요.'))}
+function wrongNote(){show(el('div',{className:'bar'},btn('← 뒤로',home),el('span',{},`${save.wrong.length}문제`)),el('h1',{},'📒 오답노트'),save.wrong.length?btn('틀린 문제 다시 풀기',()=>free(0,save.wrong),'big free'):el('div',{className:'panel'},'틀린 문제가 없어요! 👍'),el('div',{style:'margin-top:14px'},...save.wrong.map(x=>el('div',{className:'panel list'},el('small',{},x.tag),el('div',{},x.q),el('div',{style:'color:var(--ok)'},`정답: ${x.a}`)))))}
+home();
+</script>
+</body>
+</html>
